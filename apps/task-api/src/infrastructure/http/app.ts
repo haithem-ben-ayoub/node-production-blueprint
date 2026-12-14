@@ -1,3 +1,4 @@
+import { Socket } from 'node:net';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import Fastify, { LogController, type FastifyBaseLogger } from 'fastify';
@@ -56,6 +57,19 @@ export async function buildApp({ config, logger, services, readiness }: AppDeps)
 
   app.addHook('onRequest', async (request, reply) => {
     reply.header(REQUEST_ID_HEADER, request.id);
+    // Connection draining: once shutdown has started, a keep-alive connection is ended as soon as
+    // its current response is fully written. `end()` flushes pending data before the FIN, so an
+    // in-flight response (e.g. a long export) completes, and close() is not held back by sockets
+    // waiting for their keep-alive timeout. (inject() uses a mock socket, hence the guard.)
+    reply.raw.once('finish', () => {
+      const { socket } = request.raw;
+      if (readiness.shuttingDown.aborted && socket instanceof Socket) socket.end();
+    });
+  });
+  app.addHook('onSend', async (_request, reply, payload) => {
+    // Responses that start during shutdown announce that the connection will not be reused.
+    if (readiness.shuttingDown.aborted) reply.header('connection', 'close');
+    return payload;
   });
 
   await app.register(helmet);

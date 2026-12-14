@@ -22,6 +22,8 @@ test('liveness skips the database; readiness probes it and fails fast on shutdow
   const ready = await ctx.app.inject({ url: '/health/ready' });
   assert.equal(ready.statusCode, 503);
   assert.deepEqual(ready.json(), { status: 'shutting-down' });
+  // While draining, responses tell clients not to reuse the connection.
+  assert.equal(ready.headers['connection'], 'close');
   assert.equal((await ctx.app.inject({ url: '/health/live' })).statusCode, 200);
 });
 

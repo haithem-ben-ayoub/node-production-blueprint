@@ -19,6 +19,7 @@ test('applies documented defaults when only the required variable is set', () =>
   assert.equal(config.db.statementTimeoutMs, 5_000);
   assert.equal(config.sessions.ttlMs, 7 * 24 * 3_600_000);
   assert.equal(config.shutdown.timeoutMs, 10_000);
+  assert.equal(config.shutdown.drainDelayMs, 0);
 });
 
 test('coerces numeric strings from the environment', () => {

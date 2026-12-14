@@ -32,6 +32,7 @@ const EnvSchema = z.object({
 
   SESSION_TTL_HOURS: integer(1, 24 * 90).default(24 * 7),
   SHUTDOWN_TIMEOUT_MS: integer(1_000, 120_000).default(10_000),
+  SHUTDOWN_DRAIN_DELAY_MS: integer(0, 60_000).default(0),
 });
 
 export interface Config {
@@ -66,7 +67,14 @@ export interface Config {
     readonly idleTimeoutMs: number;
   };
   readonly sessions: { readonly ttlMs: number };
-  readonly shutdown: { readonly timeoutMs: number };
+  readonly shutdown: {
+    readonly timeoutMs: number;
+    /**
+     * Time spent reporting "not ready" while still serving, before the listener closes, so that a
+     * load balancer stops routing new traffic first. Counts against `timeoutMs`.
+     */
+    readonly drainDelayMs: number;
+  };
 }
 
 /** Lists every invalid variable at once. Messages name the variables, never echo their values. */
@@ -122,6 +130,6 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
       idleTimeoutMs: e.DB_IDLE_TIMEOUT_MS,
     },
     sessions: { ttlMs: e.SESSION_TTL_HOURS * 3_600_000 },
-    shutdown: { timeoutMs: e.SHUTDOWN_TIMEOUT_MS },
+    shutdown: { timeoutMs: e.SHUTDOWN_TIMEOUT_MS, drainDelayMs: e.SHUTDOWN_DRAIN_DELAY_MS },
   };
 }

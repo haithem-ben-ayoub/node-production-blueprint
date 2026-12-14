@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { installGracefulShutdown, isAbortError, type ShutdownEvent } from '@blueprint/node-kit';
 import type { Logger } from 'pino';
 import { createServices } from './composition.ts';
@@ -57,10 +58,17 @@ const logger = createLogger(config.log);
 const pool = createPool(config.db, logger);
 let app: App | undefined;
 
-// Order matters: stop accepting and drain HTTP first (requests still use the pool), then close it.
+// Order matters:
+// 1. readiness already answers 503 (shutdown signal); keep serving while load balancers notice;
+// 2. stop accepting and finish in-flight requests, which still need the pool;
+// 3. close the pool.
 const shutdown = installGracefulShutdown({
   timeoutMs: config.shutdown.timeoutMs,
   hooks: [
+    {
+      name: 'readiness-drain',
+      close: (deadline) => sleep(config.shutdown.drainDelayMs, undefined, { signal: deadline }),
+    },
     { name: 'http-server', close: () => app?.close() },
     { name: 'postgres-pool', close: () => pool.end() },
   ],
