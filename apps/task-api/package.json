@@ -1,0 +1,17 @@
+{
+  "name": "@blueprint/task-api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Reference task-management API built on @blueprint/node-kit.",
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@blueprint/node-kit": "0.0.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test \"test/unit/**/*.test.ts\""
+  }
+}

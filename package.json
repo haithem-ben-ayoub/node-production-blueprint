@@ -1,0 +1,32 @@
+{
+  "name": "node-production-blueprint",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Production-grade Node.js reference service and the runtime patterns it relies on.",
+  "license": "MIT",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "tsc --build tsconfig.build.json",
+    "typecheck": "npm run build && npm run typecheck --workspaces --if-present",
+    "lint": "npm run build && eslint . --max-warnings=0 && prettier --check .",
+    "format": "prettier --write .",
+    "test": "npm run build && npm run test --workspaces --if-present",
+    "clean": "tsc --build tsconfig.build.json --clean"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.19.5",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "prettier": "^3.10.3",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.76.0"
+  }
+}
