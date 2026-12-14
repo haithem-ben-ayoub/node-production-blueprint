@@ -18,7 +18,8 @@
     "lint": "npm run build && eslint . --max-warnings=0 && prettier --check .",
     "format": "prettier --write .",
     "test": "npm run build && npm run test --workspaces --if-present",
-    "clean": "tsc --build tsconfig.build.json --clean"
+    "clean": "tsc --build tsconfig.build.json --clean",
+    "test:integration": "npm run build && npm run test:integration --workspaces --if-present"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

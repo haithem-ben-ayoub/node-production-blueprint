@@ -9,6 +9,10 @@
   },
   "dependencies": {
     "@blueprint/node-kit": "0.0.0",
+    "@fastify/helmet": "^13.2.1",
+    "@fastify/rate-limit": "^11.3.0",
+    "fastify": "^5.12.9",
+    "fastify-type-provider-zod": "^7.0.0",
     "pg": "^8.23.1",
     "pg-query-stream": "^4.17.1",
     "pino": "^10.4.0",
@@ -16,8 +20,12 @@
   },
   "scripts": {
     "build": "tsc --build tsconfig.build.json",
+    "dev": "node --watch --env-file-if-exists=.env src/main.ts",
+    "start": "node dist/main.js",
+    "db:migrate": "node --env-file-if-exists=.env src/cli/migrate.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "node --test \"test/unit/**/*.test.ts\""
+    "test": "node --test \"test/unit/**/*.test.ts\"",
+    "test:integration": "node --test \"test/integration/**/*.test.ts\""
   },
   "devDependencies": {
     "@types/pg": "^8.23.1"

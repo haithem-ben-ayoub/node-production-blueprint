@@ -1,12 +1,26 @@
 import { z } from 'zod';
 
 const integer = (min: number, max: number) => z.coerce.number().int().min(min).max(max);
+// z.coerce.boolean() would turn the string "false" into true.
+const flag = z.enum(['true', 'false']).transform((value) => value === 'true');
 
 const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   HOST: z.string().min(1).default('127.0.0.1'),
   PORT: integer(1, 65_535).default(3_000),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  TRUST_PROXY: flag.default(false),
+  HTTP_BODY_LIMIT_BYTES: integer(1_024, 1_048_576).default(16_384),
+  RATE_LIMIT_MAX: integer(1, 100_000).default(300),
+  AUTH_RATE_LIMIT_MAX: integer(1, 10_000).default(10),
+  RATE_LIMIT_WINDOW_MS: integer(1_000, 3_600_000).default(60_000),
+  HEALTH_CHECK_TIMEOUT_MS: integer(100, 30_000).default(1_000),
+
+  IMPORT_MAX_BYTES: integer(1_024, 104_857_600).default(5_242_880),
+  IMPORT_MAX_LINES: integer(1, 1_000_000).default(10_000),
+  IMPORT_MAX_LINE_BYTES: integer(256, 1_048_576).default(8_192),
+  IMPORT_BATCH_SIZE: integer(1, 500).default(100),
+  IMPORT_MAX_REPORTED_ERRORS: integer(1, 10_000).default(100),
 
   DATABASE_URL: z
     .string()
@@ -22,7 +36,27 @@ const EnvSchema = z.object({
 
 export interface Config {
   readonly env: 'development' | 'test' | 'production';
-  readonly http: { readonly host: string; readonly port: number };
+  readonly http: {
+    readonly host: string;
+    readonly port: number;
+    /** Honour X-Forwarded-* only behind a proxy we control; otherwise clients could spoof their IP. */
+    readonly trustProxy: boolean;
+    readonly bodyLimitBytes: number;
+    readonly healthCheckTimeoutMs: number;
+  };
+  readonly rateLimit: {
+    readonly max: number;
+    /** Stricter budget for the endpoints that run scrypt (sign-up, login). */
+    readonly authMax: number;
+    readonly windowMs: number;
+  };
+  readonly import: {
+    readonly maxBytes: number;
+    readonly maxLines: number;
+    readonly maxLineBytes: number;
+    readonly batchSize: number;
+    readonly maxReportedErrors: number;
+  };
   readonly log: { readonly level: string };
   readonly db: {
     readonly url: string;
@@ -60,7 +94,25 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
   const e = result.data;
   return {
     env: e.NODE_ENV,
-    http: { host: e.HOST, port: e.PORT },
+    http: {
+      host: e.HOST,
+      port: e.PORT,
+      trustProxy: e.TRUST_PROXY,
+      bodyLimitBytes: e.HTTP_BODY_LIMIT_BYTES,
+      healthCheckTimeoutMs: e.HEALTH_CHECK_TIMEOUT_MS,
+    },
+    rateLimit: {
+      max: e.RATE_LIMIT_MAX,
+      authMax: e.AUTH_RATE_LIMIT_MAX,
+      windowMs: e.RATE_LIMIT_WINDOW_MS,
+    },
+    import: {
+      maxBytes: e.IMPORT_MAX_BYTES,
+      maxLines: e.IMPORT_MAX_LINES,
+      maxLineBytes: e.IMPORT_MAX_LINE_BYTES,
+      batchSize: e.IMPORT_BATCH_SIZE,
+      maxReportedErrors: e.IMPORT_MAX_REPORTED_ERRORS,
+    },
     log: { level: e.LOG_LEVEL },
     db: {
       url: e.DATABASE_URL,

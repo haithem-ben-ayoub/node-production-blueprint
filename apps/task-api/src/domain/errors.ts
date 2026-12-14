@@ -40,6 +40,21 @@ export class ConflictError extends DomainError {
   readonly code = 'CONFLICT';
 }
 
+/**
+ * A request-level budget was exceeded (payload size, number of lines...). `details` are extension
+ * members safe to return to the client, e.g. how many items were processed before stopping.
+ */
+export class LimitExceededError extends DomainError {
+  override readonly name = 'LimitExceededError';
+  readonly code = 'LIMIT_EXCEEDED';
+  readonly details: Readonly<Record<string, number | string>>;
+
+  constructor(message: string, details: Readonly<Record<string, number | string>> = {}) {
+    super(message);
+    this.details = details;
+  }
+}
+
 /** Deliberately vague: never says whether the account, the password or the session was wrong. */
 export class UnauthorizedError extends DomainError {
   override readonly name = 'UnauthorizedError';

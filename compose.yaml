@@ -1,0 +1,32 @@
+# Local stack. Lot 4: database only (development and integration tests).
+# The `migrate` and `api` services are added with the container image.
+
+name: node-production-blueprint
+
+services:
+  db:
+    # PostgreSQL 17.12, pinned by digest: a tag can be re-pointed, a digest cannot.
+    image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+    environment:
+      POSTGRES_DB: tasks
+      POSTGRES_USER: tasks
+      # Local development credentials only; override through the environment.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tasks}
+    ports:
+      # Loopback only: the database is never exposed on the host's network interfaces.
+      - '127.0.0.1:${DB_PORT:-5432}:5432'
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U tasks -d tasks -h 127.0.0.1']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    restart: unless-stopped
+
+volumes:
+  db-data:

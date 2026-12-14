@@ -13,6 +13,9 @@ export interface AppliedMigration {
   readonly checksum: string;
 }
 
+/** `apps/task-api/migrations/`, resolved the same way from `src/` and from `dist/`. */
+export const DEFAULT_MIGRATIONS_DIR = new URL('../../../migrations/', import.meta.url);
+
 export class MigrationError extends Error {
   override readonly name = 'MigrationError';
 }

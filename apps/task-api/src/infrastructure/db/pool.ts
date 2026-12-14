@@ -1,3 +1,4 @@
+import { retry, withTimeout } from '@blueprint/node-kit';
 import { Pool } from 'pg';
 import type { Logger } from 'pino';
 import type { Config } from '../config.ts';
@@ -20,4 +21,46 @@ export function createPool(config: Config['db'], logger: Logger): Pool {
     logger.error({ err: error }, 'idle PostgreSQL client failed');
   });
   return pool;
+}
+
+/** Readiness probe: one round trip, abandoned (not awaited) past the caller's deadline. */
+export function databaseCheck(pool: Pool): (signal: AbortSignal) => Promise<void> {
+  return async () => {
+    await pool.query('SELECT 1');
+  };
+}
+
+/**
+ * Waits for PostgreSQL at startup (e.g. a container still initialising) with jittered exponential
+ * backoff. Each attempt is bounded by `connectionTimeoutMs`; `signal` (shutdown) cancels the wait.
+ */
+export async function waitForDatabase(
+  pool: Pool,
+  options: {
+    readonly signal: AbortSignal;
+    readonly logger: Logger;
+    readonly attemptTimeoutMs: number;
+  },
+): Promise<void> {
+  await retry(
+    (signal) =>
+      withTimeout(
+        async () => {
+          await pool.query('SELECT 1');
+        },
+        { timeoutMs: options.attemptTimeoutMs, signal },
+      ),
+    {
+      maxAttempts: 10,
+      baseDelayMs: 250,
+      maxDelayMs: 5_000,
+      signal: options.signal,
+      onRetry: ({ attempt, delayMs, error }) => {
+        options.logger.warn(
+          { attempt, delayMs, err: error },
+          'database not reachable yet, retrying',
+        );
+      },
+    },
+  );
 }

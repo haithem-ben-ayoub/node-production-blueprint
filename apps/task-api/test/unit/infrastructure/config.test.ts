@@ -7,7 +7,15 @@ const DATABASE_URL = 'postgres://user:s3cret@db.internal:5432/tasks';
 test('applies documented defaults when only the required variable is set', () => {
   const config = loadConfig({ DATABASE_URL });
   assert.equal(config.env, 'development');
-  assert.deepEqual(config.http, { host: '127.0.0.1', port: 3_000 });
+  assert.deepEqual(config.http, {
+    host: '127.0.0.1',
+    port: 3_000,
+    trustProxy: false,
+    bodyLimitBytes: 16_384,
+    healthCheckTimeoutMs: 1_000,
+  });
+  assert.deepEqual(config.rateLimit, { max: 300, authMax: 10, windowMs: 60_000 });
+  assert.equal(config.import.batchSize, 100);
   assert.equal(config.db.statementTimeoutMs, 5_000);
   assert.equal(config.sessions.ttlMs, 7 * 24 * 3_600_000);
   assert.equal(config.shutdown.timeoutMs, 10_000);
@@ -23,6 +31,12 @@ test('coerces numeric strings from the environment', () => {
   assert.equal(config.http.port, 8_080);
   assert.equal(config.db.poolMax, 25);
   assert.equal(config.sessions.ttlMs, 3_600_000);
+});
+
+test('parses boolean flags strictly: "false" stays false', () => {
+  assert.equal(loadConfig({ DATABASE_URL, TRUST_PROXY: 'false' }).http.trustProxy, false);
+  assert.equal(loadConfig({ DATABASE_URL, TRUST_PROXY: 'true' }).http.trustProxy, true);
+  assert.throws(() => loadConfig({ DATABASE_URL, TRUST_PROXY: 'yes' }), ConfigError);
 });
 
 test('fails fast, listing every invalid variable at once', () => {
