@@ -1,11 +1,22 @@
-# Local stack. Lot 4: database only (development and integration tests).
-# The `migrate` and `api` services are added with the container image.
+# Local stack: `docker compose up` starts PostgreSQL, applies migrations once, then runs the API.
+# For development against the database only: `docker compose up -d db`.
 
 name: node-production-blueprint
 
+x-task-api: &task-api
+  image: node-production-blueprint/task-api:local
+  build:
+    context: .
+    dockerfile: apps/task-api/Dockerfile
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  read_only: true
+
 services:
   db:
-    # PostgreSQL 17.12, pinned by digest: a tag can be re-pointed, a digest cannot.
+    # PostgreSQL 17.12, pinned by digest.
     image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
     environment:
       POSTGRES_DB: tasks
@@ -26,6 +37,50 @@ services:
     security_opt:
       - no-new-privileges:true
     mem_limit: 512m
+    restart: unless-stopped
+
+  migrate:
+    <<: *task-api
+    # One-shot: applies pending migrations (advisory-locked) and exits.
+    command: ['node', 'dist/cli/migrate.js']
+    environment:
+      DATABASE_URL: postgres://tasks:${POSTGRES_PASSWORD:-tasks}@db:5432/tasks
+      LOG_LEVEL: info
+    depends_on:
+      db:
+        condition: service_healthy
+    mem_limit: 256m
+    restart: 'no'
+
+  api:
+    <<: *task-api
+    environment:
+      DATABASE_URL: postgres://tasks:${POSTGRES_PASSWORD:-tasks}@db:5432/tasks
+      LOG_LEVEL: info
+      SHUTDOWN_TIMEOUT_MS: 10000
+      SHUTDOWN_DRAIN_DELAY_MS: 2000
+    ports:
+      - '127.0.0.1:${API_PORT:-3000}:3000'
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    # Minimal init as PID 1: forwards SIGTERM to Node and reaps zombies.
+    init: true
+    # Longer than SHUTDOWN_TIMEOUT_MS, so the application's own deadline applies, not SIGKILL.
+    stop_grace_period: 15s
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/health/ready').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    mem_limit: 256m
     restart: unless-stopped
 
 volumes:
