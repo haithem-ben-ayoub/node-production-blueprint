@@ -12,6 +12,11 @@ export default defineConfig(
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
     rules: {
+      // `const { secret: _omitted, ...rest } = obj` is the idiomatic way to drop a field.
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { ignoreRestSiblings: true, argsIgnorePattern: '^_' },
+      ],
       // node:test registers tests synchronously; the returned promise is tracked by the runner.
       '@typescript-eslint/no-floating-promises': [
         'error',

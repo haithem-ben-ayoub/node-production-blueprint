@@ -1,4 +1,7 @@
 {
   "files": [],
-  "references": [{ "path": "./packages/node-kit/tsconfig.build.json" }]
+  "references": [
+    { "path": "./packages/node-kit/tsconfig.build.json" },
+    { "path": "./apps/task-api/tsconfig.build.json" }
+  ]
 }
